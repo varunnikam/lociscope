@@ -5,8 +5,8 @@ using System.Drawing.Drawing2D;
 
 namespace Lociscope
 {
-    /// <summary>A drawn picture with known answers, to try the program and to test it.</summary>
-    public static class Example
+    /// <summary>A drawn picture where every answer is known, for the tests only.</summary>
+    public static class Drawn
     {
         public class Spot { public double X, Y; public string Colour; public double Share; }
 

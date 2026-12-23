@@ -9,6 +9,6 @@ if not exist "%CSC%" (
   exit /b 1
 )
 if not exist out mkdir out
-"%CSC%" /nologo /target:winexe /out:out\Lociscope.exe /win32icon:src\icon.ico /win32manifest:src\app.manifest /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll src\*.cs
+"%CSC%" /nologo /target:winexe /out:out\Lociscope.exe /win32icon:src\icon.ico /win32manifest:src\app.manifest /resource:src\example.png,example.png /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll src\*.cs
 if errorlevel 1 exit /b 1
 echo Done: out\Lociscope.exe

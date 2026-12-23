@@ -28,6 +28,7 @@ namespace Lociscope
         public readonly List<Channel> Channels = new List<Channel>();
         public Bitmap Shown;
         public bool Merged;         // the dyes were worked out from colours
+        public string Credit = "";  // for the example picture
         public bool Lossy;          // a JPEG
         public double MicronsPerPixel; // 0 when not known
         public bool BlueDna;        // DNA drawn in blue instead of grey

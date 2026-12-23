@@ -58,7 +58,8 @@ namespace Lociscope
         public static int Main(string[] args)
         {
             string data = args.Length > 0 ? args[0] : Path.Combine("tests", "data");
-            ExampleTest();
+            DrawnTest();
+            RealPicture(args.Length > 1 ? args[1] : Path.Combine("src", "example.png"));
             SeparateChannels();
             LargeRaw();
             foreach (string f in new string[] { "lzw16.tif", "lzw16-plain.tif", "deflate16.tif" })
@@ -82,16 +83,16 @@ namespace Lociscope
             return failed == 0 ? 0 : 1;
         }
 
-        private static void ExampleTest()
+        private static void DrawnTest()
         {
             Picture p;
-            using (Bitmap b = Example.Chromosomes()) p = Picture.FromBitmap(b);
+            using (Bitmap b = Drawn.Chromosomes()) p = Picture.FromBitmap(b);
             Check(!p.BlueDna, "grey DNA is recognised");
             Check(Analysis.GuessMaterial(p, All(p)) == Material.Chromosomes, "chromosomes are recognised");
             Result r = Analysis.Run(p, All(p), Material.Chromosomes);
             Check(r.Objects.Count == 8, "all 8 chromosomes are found");
-            Check(r.Signals.Count == Example.Spots.Count, "no signal too many or too few");
-            foreach (Example.Spot spot in Example.Spots)
+            Check(r.Signals.Count == Drawn.Spots.Count, "no signal too many or too few");
+            foreach (Drawn.Spot spot in Drawn.Spots)
             {
                 Signal s = Of(r, spot.Colour).Find(delegate(Signal t) { return Math.Abs(t.X - spot.X) < 1.5 && Math.Abs(t.Y - spot.Y) < 1.5; });
                 string name = spot.Colour + " at " + spot.X.ToString("0") + "," + spot.Y.ToString("0");
@@ -113,7 +114,7 @@ namespace Lociscope
             Check(Csv.Parse(Report.Table(p, r, "x", false))[1][2] == "no", "an unticked signal is marked in the table");
 
             // The same picture with blue DNA.
-            using (Bitmap b = Example.Chromosomes())
+            using (Bitmap b = Drawn.Chromosomes())
             {
                 for (int y = 0; y < b.Height; y++)
                     for (int x = 0; x < b.Width; x++)
@@ -133,6 +134,16 @@ namespace Lociscope
                 Result q = Analysis.Run(none, All(none), Material.Nuclei);
                 Check(q.Signals.Count == 0 && q.Objects.Count == 0, "nothing is found in a black picture");
             }
+        }
+
+        /// <summary>The paper reports one X (red) and one Y (green) signal in each of the three male cells.</summary>
+        private static void RealPicture(string file)
+        {
+            Picture p = Picture.Open(file);
+            Result r = Analysis.Run(p, All(p), Material.Chromosomes);
+            Check(p.BlueDna, "real picture: blue DNA is recognised");
+            Check(Of(r, "Green").Count == 3 && Of(r, "Red").Count == 3, "real picture: 3 green and 3 red signals, as published");
+            Check(r.Signals.TrueForAll(delegate(Signal s) { return s.On != null; }), "real picture: all of them lie on DNA");
         }
 
         private static void SeparateChannels()

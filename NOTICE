@@ -4,3 +4,12 @@ Copyright 2026 Biomathica
 Licensed under the Apache License, Version 2.0.
 
 Peak wavelengths of the dyes come from FPbase (https://www.fpbase.org).
+
+The example picture (src/example.png, also shown in docs/signals.png and docs/window.png) is
+not under the Apache License. It is Figure 3A of:
+  Hsu JH, Zeng H, Lemke KH, Polyzos AA, Weier JF, Wang M, Lawin-O'Brien AR, Weier H-UG,
+  O'Brien B. Chromosome-Specific DNA Repeats: Rapid Identification in Silico and Validation
+  Using Fluorescence in Situ Hybridization. Int. J. Mol. Sci. 2013, 14(1), 57-71.
+  https://doi.org/10.3390/ijms14010057
+Licence: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+Changes: cropped to panel A. In docs/, rings, numbers and the program window were added.

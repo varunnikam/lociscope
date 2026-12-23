@@ -16,7 +16,7 @@ namespace Lociscope
         private readonly TableLayoutPanel dyes = new TableLayoutPanel();
         private readonly ComboBox material = new ComboBox(), target = new ComboBox(), dnaColour = new ComboBox();
         private readonly TextBox scale = new TextBox(), summary = new TextBox();
-        private readonly ListView signals = Ui.List("No.", 48, "Dye", 95, "Brightness", 82, "Size", 70, "Where", 270, "Overlaps with", 105);
+        private readonly ListView signals = Ui.List("No.", 48, "Dye", 112, "Brightness", 88, "Size", 64, "Where", 262, "Overlaps with", 105);
         private readonly ToolTip tips = new ToolTip();
         private Picture picture;
         private Result result;
@@ -114,7 +114,7 @@ namespace Lociscope
             ToolStripMenuItem file = new ToolStripMenuItem("&File"), look = new ToolStripMenuItem("&View"), help = new ToolStripMenuItem("&Help");
             Item(file, "&Open picture...", Keys.Control | Keys.O, delegate { AskAndOpen(false); });
             Item(file, "Open &separate files, one for each dye...", Keys.None, delegate { AskAndOpen(true); });
-            Item(file, "Open the &example", Keys.None, delegate { ShowPicture(Picture.FromBitmap(Example.Chromosomes()), "example"); });
+            Item(file, "Open the &example", Keys.None, delegate { OpenExample(); });
             file.DropDownItems.Add(new ToolStripSeparator());
             Item(file, "Save &table (CSV)...", Keys.Control | Keys.S, delegate { SaveTable(); });
             Item(file, "Save &marked picture (PNG)...", Keys.None, delegate { SavePicture(); });
@@ -134,7 +134,7 @@ namespace Lociscope
             Item(help, "&Contact us", Keys.None, delegate { Ui.Say(this, "Questions, ideas or a problem?\n\nWrite to contact@biomathica.com"); });
             Item(help, "&About Lociscope", Keys.None, delegate
             {
-                Ui.Say(this, "Lociscope " + typeof(MainForm).Assembly.GetName().Version.ToString(3) + "\nCounts and measures FISH signals.\n\nOpen source, Apache License 2.0\nMade by Biomathica\n\nDye wavelengths: FPbase, www.fpbase.org\n\nFor research and teaching. Not for medical diagnosis.");
+                Ui.Say(this, "Lociscope " + typeof(MainForm).Assembly.GetName().Version.ToString(3) + "\nCounts and measures FISH signals.\n\nOpen source, Apache License 2.0\nMade by Biomathica\n\nDye wavelengths: FPbase, www.fpbase.org\nExample picture: Hsu et al. 2013, doi.org/10.3390/ijms14010057, CC BY 3.0, cropped\n\nFor research and teaching. Not for medical diagnosis.");
             });
             menu.Items.AddRange(new ToolStripItem[] { file, look, help });
             MainMenuStrip = menu;
@@ -263,6 +263,22 @@ namespace Lociscope
             finally { Cursor = Cursors.Default; }
         }
 
+        /// <summary>A published picture of human cells, with the dyes and probes that the paper names.</summary>
+        public void OpenExample()
+        {
+            Picture p;
+            using (Stream s = typeof(MainForm).Assembly.GetManifestResourceStream("example.png"))
+            using (Image img = Image.FromStream(s)) p = Picture.FromBitmap(img);
+            p.Credit = "Example: cells of a man, probes for chromosome X (red) and Y (green). Picture: Hsu et al. 2013, Int. J. Mol. Sci. 14, 57-71, doi.org/10.3390/ijms14010057, CC BY 3.0, cropped.";
+            foreach (Channel c in p.Channels)
+            {
+                c.Source = "from the paper";
+                if (c.Colour == "Green") { c.Dye = "SpectrumGreen"; c.Probe = "chr. Y"; }
+                if (c.Colour == "Red") { c.Dye = "Rhodamine"; c.Probe = "chr. X"; }
+            }
+            ShowPicture(p, "Example");
+        }
+
         public void ShowPicture(Picture p, string name)
         {
             picture = p;
@@ -295,8 +311,8 @@ namespace Lociscope
             dyes.Controls.Clear();
             dyes.ColumnStyles.Clear();
             dyes.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            dyes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
-            dyes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+            dyes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 66));
+            dyes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
             dyes.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             foreach (string h in new string[] { "Colour", "Dye", "Probe", "Find faint" }) dyes.Controls.Add(Small(h));
             foreach (Channel c in picture.Channels) AddDye(c);

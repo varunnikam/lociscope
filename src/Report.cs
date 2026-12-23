@@ -18,7 +18,7 @@ namespace Lociscope
             if (material == Material.Nuclei)
                 return (rna ? "Inside nucleus " : "Nucleus ") + n + (s.Depth < 0.2 ? ", at the edge" : s.Depth < 0.6 ? ", between edge and centre" : ", near the centre");
             if (material == Material.Threads) return "On thread group " + n;
-            if (s.FromEnd < 0) return "On object " + n + " (bent or touching)";
+            if (s.FromEnd < 0) return "On object " + n + " (not a straight one)";
             return "Object " + n + (s.FromEnd < 0.1 ? ", at one end" : s.FromEnd > 0.4 ? ", near the middle" : ", " + N(s.FromEnd * 100, "0") + "% in from the nearer end");
         }
 
@@ -64,6 +64,7 @@ namespace Lociscope
         public static List<string> Cautions(Picture p, Result r)
         {
             List<string> list = new List<string>();
+            if (p.Credit.Length > 0) list.Add(p.Credit);
             if (p.Channels.Exists(delegate(Channel c) { return c.Source == "guess from colour"; }))
                 list.Add("Dye names marked \"guess\" come from the colour only. Many dyes share a colour, so please check them against your protocol.");
             if (p.Merged) list.Add("This is a colour picture, so the brightness was changed when it was made. Compare signals inside this picture only.");

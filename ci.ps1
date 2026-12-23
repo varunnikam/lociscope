@@ -7,18 +7,18 @@ Expand-Archive out\ref\net40.zip out\ref\net40 -Force
 $lib = 'out\ref\net40\build\.NETFramework\v4.0'
 $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe"
 $refs = 'mscorlib','System','System.Core','System.Drawing','System.Windows.Forms' | ForEach-Object { "/r:$lib\$_.dll" }
-$core = 'Dyes','Tiff','Picture','Analysis','Report','Csv','Example' | ForEach-Object { "src\$_.cs" }
+$core = 'Dyes','Tiff','Picture','Analysis','Report','Csv' | ForEach-Object { "src\$_.cs" }
 
 function Compile([string[]]$arguments) {
     & $csc /nologo /noconfig /nostdlib+ $refs $arguments
     if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
 }
 
-Compile (@('/target:winexe', '/out:out\Lociscope.exe', '/win32icon:src\icon.ico', '/win32manifest:src\app.manifest') + (Get-ChildItem src\*.cs | ForEach-Object { "src\$($_.Name)" }))
-Compile (@('/out:out\Tests.exe') + $core + 'tests\Tests.cs')
-Compile @('/out:out\UiCheck.exe', '/r:out\Lociscope.exe', 'tests\UiCheck.cs')
+Compile (@('/target:winexe', '/out:out\Lociscope.exe', '/win32icon:src\icon.ico', '/win32manifest:src\app.manifest', '/resource:src\example.png,example.png') + (Get-ChildItem src\*.cs | ForEach-Object { "src\$($_.Name)" }))
+Compile (@('/out:out\Tests.exe') + $core + 'tests\Tests.cs', 'tests\Drawn.cs')
+Compile @('/out:out\UiCheck.exe', '/r:out\Lociscope.exe', 'tests\UiCheck.cs', 'tests\Drawn.cs')
 
-& out\Tests.exe tests\data
+& out\Tests.exe tests\data src\example.png
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 & out\UiCheck.exe
 if ($LASTEXITCODE -ne 0) { throw 'The window check failed.' }

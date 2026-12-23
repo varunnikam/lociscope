@@ -1,4 +1,4 @@
-// Opens the real window on the example and checks what it shows. Used by the build on GitHub.
+// Opens the real window on a drawn picture and checks what it shows. Used by the build on GitHub.
 using System;
 using System.Drawing;
 using System.IO;
@@ -28,7 +28,7 @@ namespace Lociscope
             Application.EnableVisualStyles();
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             string file = Path.Combine(Path.GetTempPath(), "lociscope-" + Guid.NewGuid().ToString("N") + ".png");
-            using (Bitmap b = Example.Chromosomes()) b.Save(file);
+            using (Bitmap b = Drawn.Chromosomes()) b.Save(file);
             using (MainForm form = new MainForm())
             {
                 form.Show();
@@ -65,6 +65,10 @@ namespace Lociscope
                 Application.DoEvents();
                 Check(list.Items.Count >= 0, "the DNA colour can be changed");
                 using (Bitmap marked = form.Marked()) Check(marked.Width == 1040, "the marked picture is made");
+                form.OpenExample();
+                Application.DoEvents();
+                Check(list.Items.Count == 6 && summary.Text.Contains("SpectrumGreen (green): 3 signals, 3 on DNA"), "the real example picture opens");
+                using (Bitmap marked = form.Marked()) marked.Save(Path.Combine(Path.GetTempPath(), "lociscope-example-marked.png"));
                 form.Close();
             }
             File.Delete(file);
