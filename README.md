@@ -16,7 +16,7 @@ It works without internet and sends your pictures nowhere.
 
 ![The Lociscope window with the same picture, the list of signals, the dyes and the result](docs/window.png)
 
-This picture is in the program: choose **File > Open the example**.
+This picture is in the program: press **Try the example** at the top.
 
 ## What a picture cannot tell
 
@@ -38,7 +38,7 @@ It needs .NET Framework 4, which Windows 8, 8.1, 10 and 11 already have. Windows
 
 ## Use it
 
-1. **File > Open picture.** Or choose **Open separate files** if you have one TIFF for each dye. Those give better measurements than a coloured picture.
+1. **Open picture.** Or choose **More > Open separate files** if you have one TIFF for each dye. Those give better measurements than a coloured picture.
 2. Drag a box around one cell. Leave out letters, arrows and scale bars, because they are counted too.
 3. Check what the picture shows and what your probe binds to.
 4. Check each dye name against your protocol.

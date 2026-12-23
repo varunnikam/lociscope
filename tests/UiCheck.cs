@@ -35,39 +35,39 @@ namespace Lociscope
                 Application.DoEvents();
                 form.OpenFiles(new string[] { file });
                 Application.DoEvents();
-                ListView list = Part<ListView>(form, "signals");
-                TextBox summary = Part<TextBox>(form, "summary");
-                Check(list.Items.Count == 5, "five signals are listed");
-                Check(summary.Text.Contains("8 chromosomes"), "the result box counts the chromosomes");
-                Check(summary.Text.Contains("FITC (green): 2 signals"), "the result box counts a dye");
+                DataGridView list = Part<DataGridView>(form, "signals");
+                Func<string> summary = delegate { return Part<string>(form, "summary"); };
+                Check(list.Rows.Count == 5, "five signals are listed");
+                Check(summary().Contains("8 chromosomes"), "the result box counts the chromosomes");
+                Check(summary().Contains("FITC (green): 2 signals"), "the result box counts a dye");
 
                 ComboBox dye = null;
                 foreach (Control c in Part<TableLayoutPanel>(form, "dyes").Controls) if (c is ComboBox && c.Text == "FITC") dye = (ComboBox)c;
                 Check(dye != null, "the green dye is offered");
                 dye.Text = "GFP";
                 Application.DoEvents();
-                Check(list.Items[0].SubItems[1].Text == "GFP" && summary.Text.Contains("GFP (green)"), "a changed dye name is used everywhere");
+                Check((string)list.Rows[0].Cells[2].Value == "GFP" && summary().Contains("GFP (green)"), "a changed dye name is used everywhere");
 
-                list.Items[0].Checked = false;
+                list.Rows[0].Cells[0].Value = false;
                 Application.DoEvents();
-                Check(summary.Text.Contains("GFP (green): 1 signal,"), "an unticked row is not counted");
+                Check(summary().Contains("GFP (green): 1 signal,"), "an unticked row is not counted");
 
                 Part<TextBox>(form, "scale").Text = "0,5";
                 Application.DoEvents();
-                Check(list.Items[1].SubItems[3].Text.EndsWith("\u00B5m\u00B2"), "sizes are given in square micrometres");
-                Check(!list.Items[0].Checked, "the unticked row stays unticked");
+                Check(((string)list.Rows[1].Cells[4].Value).EndsWith("\u00B5m\u00B2"), "sizes are given in square micrometres");
+                Check(!(bool)list.Rows[0].Cells[0].Value, "the unticked row stays unticked");
 
                 Part<ComboBox>(form, "material").SelectedIndex = 2;
                 Part<ComboBox>(form, "target").SelectedIndex = 1;
                 Application.DoEvents();
-                Check(list.Items[0].SubItems[4].Text.Contains("nucleus"), "RNA in nuclei is described as inside or outside");
+                Check(((string)list.Rows[0].Cells[5].Value).Contains("nucleus"), "RNA in nuclei is described as inside or outside");
                 Part<ComboBox>(form, "dnaColour").SelectedIndex = 1;
                 Application.DoEvents();
-                Check(list.Items.Count >= 0, "the DNA colour can be changed");
+                Check(list.Rows.Count >= 0, "the DNA colour can be changed");
                 using (Bitmap marked = form.Marked()) Check(marked.Width == 1040, "the marked picture is made");
                 form.OpenExample();
                 Application.DoEvents();
-                Check(list.Items.Count == 6 && summary.Text.Contains("SpectrumGreen (green): 3 signals, 3 on DNA"), "the real example picture opens");
+                Check(list.Rows.Count == 6 && summary().Contains("SpectrumGreen (green): 3 signals, 3 on DNA"), "the real example picture opens");
                 using (Bitmap marked = form.Marked()) marked.Save(Path.Combine(Path.GetTempPath(), "lociscope-example-marked.png"));
                 form.Close();
             }

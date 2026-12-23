@@ -22,7 +22,7 @@ namespace Lociscope
         {
             DoubleBuffered = true;
             AutoScroll = true;
-            BackColor = Color.FromArgb(40, 40, 40);
+            BackColor = Color.Black;
             SetStyle(ControlStyles.Selectable | ControlStyles.ResizeRedraw, true);
         }
 
@@ -141,7 +141,7 @@ namespace Lociscope
                 using (StringFormat middle = new StringFormat())
                 {
                     middle.Alignment = middle.LineAlignment = StringAlignment.Center;
-                    g.DrawString("Drop a FISH picture here, or choose File > Open picture.", Font, Brushes.Gainsboro, ClientRectangle, middle);
+                    g.DrawString("Drop a FISH picture here\n\nor press Open picture above", Font, Brushes.Gainsboro, ClientRectangle, middle);
                 }
                 return;
             }

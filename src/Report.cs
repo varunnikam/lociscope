@@ -18,7 +18,7 @@ namespace Lociscope
             if (material == Material.Nuclei)
                 return (rna ? "Inside nucleus " : "Nucleus ") + n + (s.Depth < 0.2 ? ", at the edge" : s.Depth < 0.6 ? ", between edge and centre" : ", near the centre");
             if (material == Material.Threads) return "On thread group " + n;
-            if (s.FromEnd < 0) return "On object " + n + " (not a straight one)";
+            if (s.FromEnd < 0) return "On object " + n;
             return "Object " + n + (s.FromEnd < 0.1 ? ", at one end" : s.FromEnd > 0.4 ? ", near the middle" : ", " + N(s.FromEnd * 100, "0") + "% in from the nearer end");
         }
 
@@ -39,13 +39,19 @@ namespace Lociscope
             return r.Signals.FindAll(delegate(Signal s) { return !s.Ignored; });
         }
 
-        public static string Summary(Picture p, Result r)
+        /// <summary>How much stained DNA was found.</summary>
+        public static string Stain(Picture p, Result r)
         {
-            StringBuilder b = new StringBuilder();
             bool one = r.Objects.Count == 1;
             string thing = r.Material == Material.Nuclei ? (one ? "nucleus" : "nuclei") : r.Material == Material.Threads ? (one ? "thread group" : "thread groups")
                 : (one ? "chromosome or group" : "chromosomes or groups");
-            b.Append("DNA stain: ").Append(p.Dna == null ? "none" : r.Objects.Count + " " + thing).Append("\r\n");
+            return "DNA stain: " + (p.Dna == null ? "none" : r.Objects.Count + " " + thing);
+        }
+
+        public static string Summary(Picture p, Result r)
+        {
+            StringBuilder b = new StringBuilder();
+            b.Append(Stain(p, r)).Append("\r\n");
             foreach (Channel c in p.Channels)
             {
                 if (c.IsDna) continue;
@@ -101,7 +107,7 @@ namespace Lociscope
                 using (Font small = new Font("Tahoma", 8f))
                     foreach (DnaObject o in r.Objects)
                     {
-                        if (!r.Signals.Exists(delegate(Signal t) { return t.On == o && !t.Ignored; })) continue;
+                        if (chosen == null || chosen.On != o) continue;
                         string label = (r.Material == Material.Nuclei ? "nucleus " : "object ") + o.Number;
                         float lx = o.Box.Left * scale, ly = o.Box.Bottom * scale;
                         g.DrawString(label, small, Brushes.Black, lx + 1, ly + 1);
