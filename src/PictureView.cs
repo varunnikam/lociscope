@@ -17,6 +17,9 @@ namespace Lociscope
         public Rectangle Area;
         public Result Result;
         public Signal Chosen;
+        public DnaObject ChosenNucleus;
+        public Picture Picture;
+        public event Action<PointF> DoubleClicked;
 
         public PictureView()
         {
@@ -34,6 +37,7 @@ namespace Lociscope
             Area = b == null ? Rectangle.Empty : new Rectangle(0, 0, b.Width, b.Height);
             Result = null;
             Chosen = null;
+            ChosenNucleus = null;
             FitToWindow();
         }
 
@@ -127,6 +131,12 @@ namespace Lociscope
             Invalidate();
         }
 
+        protected override void OnMouseDoubleClick(MouseEventArgs e)
+        {
+            base.OnMouseDoubleClick(e);
+            if (image != null && e.Button == MouseButtons.Left && DoubleClicked != null) DoubleClicked(ToPicture(e.Location));
+        }
+
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             SetZoom(scale * (e.Delta > 0 ? 1.25f : 0.8f), e.Location);
@@ -163,9 +173,10 @@ namespace Lociscope
                 }
                 g.DrawRectangle(Pens.White, box);
             }
-            if (Result == null || dragging) return;
+            if (Result == null || Picture == null || dragging) return;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TranslateTransform(o.X, o.Y);
+            Report.DrawNuclei(g, Picture, Result, scale, ChosenNucleus);
             Report.Draw(g, Result, scale, Chosen);
             g.ResetTransform();
         }

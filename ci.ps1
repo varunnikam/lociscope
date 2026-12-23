@@ -7,7 +7,7 @@ Expand-Archive out\ref\net40.zip out\ref\net40 -Force
 $lib = 'out\ref\net40\build\.NETFramework\v4.0'
 $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe"
 $refs = 'mscorlib','System','System.Core','System.Drawing','System.Windows.Forms' | ForEach-Object { "/r:$lib\$_.dll" }
-$core = 'Dyes','Tiff','Picture','Analysis','Report','Csv' | ForEach-Object { "src\$_.cs" }
+$core = 'Dyes','Tiff','Picture','Analysis','Scoring','Report','Csv' | ForEach-Object { "src\$_.cs" }
 
 function Compile([string[]]$arguments) {
     & $csc /nologo /noconfig /nostdlib+ $refs $arguments

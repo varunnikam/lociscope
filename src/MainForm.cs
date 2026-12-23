@@ -11,12 +11,16 @@ namespace Lociscope
 {
     public class MainForm : Form
     {
-        private const string Filter = "Pictures|*.tif;*.tiff;*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*";
+        public const string Filter = "Pictures|*.tif;*.tiff;*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*";
         private readonly PictureView view = new PictureView();
         private readonly TableLayoutPanel dyes = new TableLayoutPanel();
-        private readonly ComboBox material = new ComboBox(), target = new ComboBox(), dnaColour = new ComboBox();
+        private readonly ComboBox material = new ComboBox(), target = new ComboBox(), dnaColour = new ComboBox(), kind = new ComboBox();
+        private readonly CheckBox joinSplit = new CheckBox();
         private readonly TextBox scale = new TextBox(), notes = new TextBox();
-        private readonly DataGridView signals = new DataGridView();
+        private readonly DataGridView signals = Ui.Grid(true, "No.", 30, "Dye", 100, "Brightness", 62, "Size", 56, "Where it is", 180, "Overlaps", 64);
+        private readonly DataGridView nuclei = Ui.Grid(true, "No.", 30, "Signals", 100, "Size", 70, "Why it is left out", 220);
+        private readonly Button signalsTab, nucleiTab;
+        private TallyForm many;
         private readonly Counts counts = new Counts();
         private readonly ContextMenuStrip more = new ContextMenuStrip();
         private readonly Label opened = Ui.Label("", Ui.Muted);
@@ -24,6 +28,7 @@ namespace Lociscope
         private Picture picture;
         private Result result;
         private string fileName = "";
+        private string[] openFiles = new string[0];
         private string summary = "";
         private bool filling;
 
@@ -46,17 +51,29 @@ namespace Lociscope
             view.Dock = DockStyle.Fill;
             view.AreaChosen += delegate { Analyse(); };
             view.Clicked += PickSignal;
+            view.DoubleClicked += AddMissed;
 
-            BuildGrid();
-            Panel rule = new Panel();
-            rule.Dock = DockStyle.Top;
-            rule.Height = 1;
-            rule.BackColor = Ui.Line;
+            BuildGrids();
+            signalsTab = Ui.Button("Signals", false, delegate { ShowTab(false); });
+            nucleiTab = Ui.Button("Nuclei", false, delegate { ShowTab(true); });
+            FlowLayoutPanel tabs = new FlowLayoutPanel();
+            tabs.Dock = DockStyle.Top;
+            tabs.Height = 38;
+            tabs.WrapContents = false;
+            tabs.Padding = new Padding(6, 6, 0, 0);
+            tabs.Controls.Add(signalsTab);
+            tabs.Controls.Add(nucleiTab);
+            Label hint = Ui.Label("Untick what is wrong. Double-click the picture to add a signal that was missed.", Ui.Muted);
+            hint.Margin = new Padding(6, 0, 0, 0);
+            tabs.Controls.Add(hint);
+            foreach (Button t in new Button[] { signalsTab, nucleiTab }) t.MinimumSize = new Size(0, 26);
             Panel bottom = new Panel();
             bottom.Dock = DockStyle.Bottom;
-            bottom.Height = 196;
+            bottom.Height = 226;
             bottom.Controls.Add(signals);
-            bottom.Controls.Add(rule);
+            bottom.Controls.Add(nuclei);
+            bottom.Controls.Add(tabs);
+            ShowTab(false);
 
             Panel left = new Panel();
             left.Dock = DockStyle.Fill;
@@ -82,6 +99,7 @@ namespace Lociscope
             bar.Controls.Add(name);
             bar.Controls.Add(Ui.Button("Open picture", true, delegate { AskAndOpen(false); }));
             bar.Controls.Add(Ui.Button("Try the example", false, delegate { OpenExample(); }));
+            bar.Controls.Add(Ui.Button("Count many pictures", false, delegate { ShowMany(); }));
             bar.Controls.Add(Ui.Button("Save table", false, delegate { SaveTable(); }));
             bar.Controls.Add(Ui.Button("Save picture", false, delegate { SavePicture(); }));
             Button b = Ui.Button("More", false, null);
@@ -141,71 +159,51 @@ namespace Lociscope
             return l;
         }
 
-        private void BuildGrid()
+        private void BuildGrids()
         {
-            DataGridView g = signals;
-            g.Dock = DockStyle.Fill;
-            g.BackgroundColor = Ui.Back;
-            g.BorderStyle = BorderStyle.None;
-            g.GridColor = Ui.Line;
-            g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-            g.EnableHeadersVisualStyles = false;
-            g.RowHeadersVisible = false;
-            g.AllowUserToAddRows = g.AllowUserToDeleteRows = g.AllowUserToResizeRows = false;
-            g.MultiSelect = false;
-            g.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            g.ColumnHeadersHeight = 30;
-            g.RowTemplate.Height = 26;
-            g.DefaultCellStyle.BackColor = Ui.Back;
-            g.DefaultCellStyle.ForeColor = Ui.Text;
-            g.DefaultCellStyle.SelectionBackColor = Ui.Picked;
-            g.DefaultCellStyle.SelectionForeColor = Ui.Text;
-            g.ColumnHeadersDefaultCellStyle.BackColor = Ui.Back;
-            g.ColumnHeadersDefaultCellStyle.ForeColor = Ui.Muted;
-            g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Ui.Back;
-
-            DataGridViewCheckBoxColumn use = new DataGridViewCheckBoxColumn();
-            use.HeaderText = "Count";
-            use.FlatStyle = FlatStyle.Flat;
-            use.FillWeight = 40;
-            use.MinimumWidth = 48;
-            g.Columns.Add(use);
-            Column("No.", 30);
-            Column("Dye", 100);
-            Column("Brightness", 62);
-            Column("Size", 56);
-            Column("Where it is", 180);
-            Column("Overlaps", 64);
-
-            g.CurrentCellDirtyStateChanged += delegate { if (g.IsCurrentCellDirty) g.CommitEdit(DataGridViewDataErrorContexts.Commit); };
-            g.CellValueChanged += delegate(object s, DataGridViewCellEventArgs e)
+            signals.CellValueChanged += delegate(object s, DataGridViewCellEventArgs e)
             {
                 if (filling || e.RowIndex < 0 || e.ColumnIndex != 0) return;
-                Signal signal = (Signal)g.Rows[e.RowIndex].Tag;
-                signal.Ignored = !(bool)g.Rows[e.RowIndex].Cells[0].Value;
-                ShowSummary();
+                ((Signal)signals.Rows[e.RowIndex].Tag).Ignored = !(bool)signals.Rows[e.RowIndex].Cells[0].Value;
                 RefreshOverlaps();
+                ShowNuclei();
+                ShowSummary();
                 view.Invalidate();
             };
-            g.SelectionChanged += delegate
+            signals.SelectionChanged += delegate
             {
                 if (filling) return;
-                view.Chosen = g.SelectedRows.Count == 1 ? (Signal)g.SelectedRows[0].Tag : null;
+                view.Chosen = signals.SelectedRows.Count == 1 ? (Signal)signals.SelectedRows[0].Tag : null;
+                view.Invalidate();
+            };
+            nuclei.CellValueChanged += delegate(object s, DataGridViewCellEventArgs e)
+            {
+                if (filling || e.RowIndex < 0 || e.ColumnIndex != 0) return;
+                ((DnaObject)nuclei.Rows[e.RowIndex].Tag).Ignored = !(bool)nuclei.Rows[e.RowIndex].Cells[0].Value;
+                ShowSummary();
+                view.Invalidate();
+            };
+            nuclei.SelectionChanged += delegate
+            {
+                if (filling) return;
+                view.ChosenNucleus = nuclei.SelectedRows.Count == 1 ? (DnaObject)nuclei.SelectedRows[0].Tag : null;
                 view.Invalidate();
             };
         }
 
-        private void Column(string title, int weight)
+        private void ShowTab(bool nucleiFirst)
         {
-            DataGridViewTextBoxColumn c = new DataGridViewTextBoxColumn();
-            c.HeaderText = title;
-            c.FillWeight = weight;
-            c.ReadOnly = true;
-            c.SortMode = DataGridViewColumnSortMode.NotSortable;
-            signals.Columns.Add(c);
+            nuclei.Visible = nucleiFirst;
+            signals.Visible = !nucleiFirst;
+            nucleiTab.BackColor = nucleiFirst ? Ui.Picked : Ui.Back;
+            signalsTab.BackColor = nucleiFirst ? Ui.Back : Ui.Picked;
+        }
+
+        private void ShowMany()
+        {
+            if (many == null || many.IsDisposed) many = new TallyForm(this);
+            many.Show();
+            many.BringToFront();
         }
 
         private void BuildMenu()
@@ -241,18 +239,18 @@ namespace Lociscope
 
         private const string HowTo =
             "1. Open your picture, or drop it on the window. If you have one TIFF for each dye, choose More, then \"Open separate files\". Those give better measurements.\n\n" +
-            "2. Drag a box around one cell. Leave out letters, arrows and scale bars, because they are counted too.\n\n" +
-            "3. Check what the picture shows and say what your probe binds to.\n\n" +
-            "4. Check each dye name against your protocol, and type your probe names.\n\n" +
-            "5. Look at each ring. Untick anything that is not a real signal. If faint signals are missing, raise \"Find faint\" for that dye.\n\n" +
-            "6. Save the table and the marked picture.\n\n" +
-            "Brightness is the average above the background right around the signal. A + means overexposed.";
+            "2. Say what the picture shows, and check each dye name against your protocol.\n\n" +
+            "3. For whole nuclei, each one gets its signal pattern, for example 2R2G for two red and two green. Nuclei that are cut off, overlap or look unusual are left out. Tick them if you disagree.\n\n" +
+            "4. Look at each ring. Untick what is not a real signal. Double-click a signal that was missed. If many faint ones are missing, raise \"Faint\" for that dye.\n\n" +
+            "5. Press \"Count many pictures\" to add up the nuclei of a whole slide, and to compare them with your normal controls.\n\n" +
+            "Drag a box to leave out letters and scale bars. Brightness is the average above the background right around the signal. A + means overexposed.";
 
         private const string Limits =
             "Which dye it is: a picture stores colours, not dyes. FITC, Alexa Fluor 488 and GFP are all green. The program suggests the most common one, and you confirm it.\n\n" +
             "DNA or RNA: a signal looks the same on both. It depends on your probe and your protocol (for example an RNase step), so you choose it.\n\n" +
             "Which chromosome: the object numbers here only count what is in the picture. They are not karyotype numbers.\n\n" +
             "The exact place in the sequence: a light microscope shows a region, not a base position. The program gives the position along the chromosome.\n\n" +
+            "Whether a missing signal is really missing: it can lie above or below the focus, or behind another one. That is why counts are compared with normal controls.\n\n" +
             "How bright compared with another picture: only if both were taken with the same exposure and saved without changes.";
 
         private void Item(string text, Keys keys, EventHandler click)
@@ -274,10 +272,21 @@ namespace Lociscope
             t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Choice(t, "Shows", material, "Chromosomes (metaphase)", "Long threads (pachytene)", "Whole nuclei (interphase)");
+            Choice(t, "Probe type", kind, "Count signals", "Fusion (touching = F)", "Break-apart (together = F)");
             Choice(t, "Probe binds to", target, "DNA", "RNA");
             Choice(t, "DNA stain colour", dnaColour, "Grey", "Blue");
             Row(t, "\u00B5m per pixel", scale);
             tips.SetToolTip(scale, "Leave empty if you do not know it. Then sizes are given in pixels.");
+            joinSplit.Text = "Count a split signal once";
+            joinSplit.Checked = true;
+            joinSplit.AutoSize = true;
+            joinSplit.ForeColor = Ui.Muted;
+            t.Controls.Add(joinSplit);
+            t.SetColumnSpan(joinSplit, 2);
+            tips.SetToolTip(joinSplit, "Two signals of one dye in one nucleus, less than one signal width apart, are the two halves of one.");
+            tips.SetToolTip(kind, "Fusion: red and green that touch are one F. Break-apart: they are an F until two signal widths fit between them.");
+            kind.SelectedIndexChanged += delegate { ChangeRules(); };
+            joinSplit.CheckedChanged += delegate { ChangeRules(); };
             material.SelectedIndexChanged += delegate { if (!filling) Analyse(); };
             target.SelectedIndexChanged += delegate { if (!filling && result != null) ShowResult(); };
             dnaColour.SelectedIndexChanged += delegate
@@ -297,6 +306,21 @@ namespace Lociscope
                 if (result != null) ShowResult();
             };
             return t;
+        }
+
+        private void ChangeRules()
+        {
+            if (result == null) return;
+            Rules(result);
+            ShowNuclei();
+            ShowSummary();
+            view.Invalidate();
+        }
+
+        private void Rules(Result r)
+        {
+            r.Kind = (ProbeKind)kind.SelectedIndex;
+            r.JoinSplit = joinSplit.Checked;
         }
 
         private static void Choice(TableLayoutPanel t, string label, ComboBox box, params string[] choices)
@@ -335,7 +359,9 @@ namespace Lociscope
             try
             {
                 Picture p = files.Length == 1 ? Picture.Open(files[0]) : Picture.Combine(files);
+                if (picture != null && picture.Merged == p.Merged && many != null && !many.IsDisposed && many.Visible) p.SettingsFrom(picture);
                 ShowPicture(p, Path.GetFileName(files[0]));
+                openFiles = files;
             }
             catch (IOException e) { Ui.Say(this, e.Message); }
             catch (UnauthorizedAccessException e) { Ui.Say(this, e.Message); }
@@ -363,6 +389,7 @@ namespace Lociscope
         {
             picture = p;
             fileName = name;
+            openFiles = new string[] { name };
             Text = name + " - Lociscope";
             filling = true;
             dnaColour.Enabled = p.Merged;
@@ -371,6 +398,7 @@ namespace Lociscope
             filling = false;
             opened.Text = name;
             view.SetImage(p.Shown);
+            view.Picture = p;
             ShowDyes();
             GuessMaterial();
             Analyse();
@@ -404,12 +432,18 @@ namespace Lociscope
 
         private void AddDye(Channel c)
         {
-            Panel colour = new Panel();
+            CheckBox colour = new CheckBox();
+            colour.AutoSize = false;
+            colour.FlatStyle = FlatStyle.Flat;
             colour.BackColor = c.IsDna ? (picture.Merged && !picture.BlueDna ? Color.Silver : Picture.Paint("Blue")) : Picture.Paint(c.Colour);
-            colour.Size = new Size(10, 22);
+            colour.ForeColor = Color.Black;
+            colour.Size = new Size(18, 18);
             colour.Margin = new Padding(0, 3, 6, 3);
             colour.Anchor = AnchorStyles.Left;
-            tips.SetToolTip(colour, c.IsDna ? "DNA stain" : c.Colour);
+            colour.Checked = c.Used;
+            colour.Enabled = !c.IsDna;
+            colour.CheckedChanged += delegate { c.Used = colour.Checked; Analyse(); };
+            tips.SetToolTip(colour, c.IsDna ? "DNA stain" : c.Colour + ". Untick it when there is no probe in this colour.");
             dyes.Controls.Add(colour);
 
             ComboBox dye = new ComboBox();
@@ -467,8 +501,11 @@ namespace Lociscope
             Cursor = Cursors.WaitCursor;
             result = Analysis.Run(picture, view.Area, (Material)material.SelectedIndex);
             Cursor = Cursors.Default;
+            Rules(result);
             view.Result = result;
             view.Chosen = null;
+            view.ChosenNucleus = null;
+            ShowTab(result.Material == Material.Nuclei && result.Objects.Count > 0);
             view.Invalidate();
             ShowResult();
         }
@@ -489,7 +526,52 @@ namespace Lociscope
             }
             signals.ClearSelection();
             filling = false;
+            ShowNuclei();
             ShowSummary();
+        }
+
+        private void ShowNuclei()
+        {
+            filling = true;
+            nuclei.Rows.Clear();
+            bool any = result.Material == Material.Nuclei;
+            nucleiTab.Enabled = any;
+            if (any)
+                foreach (DnaObject o in result.Objects)
+                {
+                    string size = picture.MicronsPerPixel > 0 ? (o.Area * picture.MicronsPerPixel * picture.MicronsPerPixel).ToString("0.0", CultureInfo.InvariantCulture) + " \u00B5m\u00B2" : o.Area + " px";
+                    int i = nuclei.Rows.Add(!o.Ignored, o.Number.ToString(CultureInfo.InvariantCulture), Scoring.Pattern(picture, result, o), size, o.Problem);
+                    nuclei.Rows[i].Tag = o;
+                }
+            nuclei.ClearSelection();
+            filling = false;
+        }
+
+        /// <summary>The nuclei of the open picture, with everything corrected by hand.</summary>
+        public Sheet Reviewed(bool control)
+        {
+            return result == null || result.Material != Material.Nuclei ? null : Tally.Read(picture, result, string.Join("|", openFiles), control);
+        }
+
+        /// <summary>Reads a picture with the settings of the open one.</summary>
+        public Sheet Quick(string[] files, bool control)
+        {
+            Picture p = files.Length == 1 ? Picture.Open(files[0]) : Picture.Combine(files);
+            if (picture == null) { ShowPicture(p, Path.GetFileName(files[0])); openFiles = files; }
+            else p.SettingsFrom(picture);
+            Result r = Analysis.Run(p, new Rectangle(0, 0, p.Width, p.Height), Material.Nuclei);
+            Rules(r);
+            return Tally.Read(p, r, string.Join("|", files), control);
+        }
+
+        private void AddMissed(PointF at)
+        {
+            if (result == null) return;
+            Signal s = Analysis.AddAt(picture, result, at.X, at.Y);
+            if (s == null) return;
+            ShowResult();
+            view.Chosen = s;
+            view.Invalidate();
         }
 
         private void RefreshOverlaps()
@@ -503,7 +585,7 @@ namespace Lociscope
             counts.Show(picture, result);
             counts.AccessibleDescription = summary;
             List<string> list = Report.Cautions(picture, result);
-            list.Insert(0, "Drag a box to count one part. Untick a row that is not a real signal.");
+            list.Insert(0, "Drag a box to count one part of the picture.");
             notes.Text = string.Join("\r\n\r\n", list.ToArray());
             FitNotes();
         }
@@ -528,6 +610,17 @@ namespace Lociscope
                 if (d < near && d < Math.Max(s.Box.Width, s.Box.Height) / 2.0 + 8 / view.Zoom) { near = d; best = s; }
             }
             signals.ClearSelection();
+            nuclei.ClearSelection();
+            if (best == null && result.Material == Material.Nuclei && at.X >= 0 && at.Y >= 0 && at.X < picture.Width && at.Y < picture.Height)
+            {
+                int number = result.ObjectMap[(int)at.Y * picture.Width + (int)at.X];
+                if (number == 0) return;
+                ShowTab(true);
+                nuclei.Rows[number - 1].Selected = true;
+                nuclei.FirstDisplayedScrollingRowIndex = number - 1;
+                return;
+            }
+            if (best != null) ShowTab(false);
             foreach (DataGridViewRow row in signals.Rows)
                 if (row.Tag == best)
                 {
@@ -551,9 +644,9 @@ namespace Lociscope
 
         private void SaveTable()
         {
-            string f = AskWhere("-signals.csv", "CSV table|*.csv");
+            string f = AskWhere(nuclei.Visible ? "-nuclei.csv" : "-signals.csv", "CSV table|*.csv");
             if (f == null) return;
-            try { File.WriteAllText(f, Report.Table(picture, result, fileName, Rna), new UTF8Encoding(true)); }
+            try { File.WriteAllText(f, nuclei.Visible ? Report.NucleiTable(picture, result, fileName) : Report.Table(picture, result, fileName, Rna), new UTF8Encoding(true)); }
             catch (IOException e) { Ui.Say(this, e.Message); }
             catch (UnauthorizedAccessException e) { Ui.Say(this, e.Message); }
         }
@@ -578,6 +671,7 @@ namespace Lociscope
                 g.DrawImage(picture.Shown, new Rectangle(0, 0, b.Width, b.Height), area, GraphicsUnit.Pixel);
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 g.TranslateTransform(-area.X * k, -area.Y * k);
+                Report.DrawNuclei(g, picture, result, k, null);
                 Report.Draw(g, result, k, null);
             }
             return b;

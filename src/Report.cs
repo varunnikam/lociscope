@@ -16,7 +16,7 @@ namespace Lociscope
             if (s.On == null) return material == Material.Nuclei && rna ? "Outside the nucleus" : "Not on stained DNA";
             string n = s.On.Number.ToString(CultureInfo.InvariantCulture);
             if (material == Material.Nuclei)
-                return (rna ? "Inside nucleus " : "Nucleus ") + n + (s.Depth < 0.2 ? ", at the edge" : s.Depth < 0.6 ? ", between edge and centre" : ", near the centre");
+                return (rna ? s.AtRim ? "Just outside nucleus " : "Inside nucleus " : "Nucleus ") + n + (s.Depth < 0.2 ? ", at the edge" : s.Depth < 0.6 ? ", between edge and centre" : ", near the centre");
             if (material == Material.Threads) return "On thread group " + n;
             if (s.FromEnd < 0) return "On object " + n;
             return "Object " + n + (s.FromEnd < 0.1 ? ", at one end" : s.FromEnd > 0.4 ? ", near the middle" : ", " + N(s.FromEnd * 100, "0") + "% in from the nearer end");
@@ -48,13 +48,52 @@ namespace Lociscope
             return "DNA stain: " + (p.Dna == null ? "none" : r.Objects.Count + " " + thing);
         }
 
+        /// <summary>The patterns of the counted nuclei, the most common first.</summary>
+        public static List<KeyValuePair<string, int>> Patterns(Picture p, Result r)
+        {
+            Dictionary<string, int> n = new Dictionary<string, int>();
+            foreach (DnaObject o in r.Objects)
+            {
+                if (o.Ignored) continue;
+                string t = Scoring.Pattern(p, r, o);
+                int k;
+                n.TryGetValue(t, out k);
+                n[t] = k + 1;
+            }
+            List<KeyValuePair<string, int>> list = new List<KeyValuePair<string, int>>(n);
+            list.Sort(delegate(KeyValuePair<string, int> a, KeyValuePair<string, int> b) { return a.Value != b.Value ? b.Value.CompareTo(a.Value) : string.CompareOrdinal(a.Key, b.Key); });
+            return list;
+        }
+
+        public static string NucleiTable(Picture p, Result r, string file)
+        {
+            StringBuilder b = new StringBuilder();
+            b.Append(Csv.Line(new string[] { "file", "nucleus", "counted", "why_not", "pattern", "area_px" })).Append("\r\n");
+            foreach (DnaObject o in r.Objects)
+                b.Append(Csv.Line(new string[] { file, o.Number.ToString(CultureInfo.InvariantCulture), o.Ignored ? "no" : "yes", o.Problem, Scoring.Pattern(p, r, o), o.Area.ToString(CultureInfo.InvariantCulture) })).Append("\r\n");
+            return b.ToString();
+        }
+
+        public static string TallyTable(Tally t)
+        {
+            StringBuilder b = new StringBuilder();
+            b.Append(Csv.Line(new string[] { "pattern", "sample_nuclei", "sample_percent", "control_nuclei", "control_percent", "cutoff_nuclei_95", "above_cutoff" })).Append("\r\n");
+            foreach (Tally.Line l in t.Lines())
+                b.Append(Csv.Line(new string[] { l.Pattern, l.Sample.ToString(CultureInfo.InvariantCulture), N(l.Share * 100, "0.0"), l.Controls.ToString(CultureInfo.InvariantCulture), N(l.ControlShare * 100, "0.00"),
+                    l.Cutoff < 0 || l.Usual ? "" : l.Cutoff.ToString(CultureInfo.InvariantCulture), l.Cutoff < 0 || l.Usual ? "" : l.Above ? "yes" : "no" })).Append("\r\n");
+            b.Append("\r\n").Append(Csv.Line(new string[] { "picture", "kind", "nuclei_counted", "nuclei_left_out" })).Append("\r\n");
+            foreach (Sheet s in t.Sheets)
+                b.Append(Csv.Line(new string[] { s.File, s.Control ? "normal control" : "sample", s.Patterns.Count.ToString(CultureInfo.InvariantCulture), s.LeftOut.ToString(CultureInfo.InvariantCulture) })).Append("\r\n");
+            return b.ToString();
+        }
+
         public static string Summary(Picture p, Result r)
         {
             StringBuilder b = new StringBuilder();
             b.Append(Stain(p, r)).Append("\r\n");
             foreach (Channel c in p.Channels)
             {
-                if (c.IsDna) continue;
+                if (c.IsDna || !c.Used) continue;
                 List<Signal> own = Counted(r).FindAll(delegate(Signal s) { return s.Channel == c; });
                 if (own.Count == 0) continue;
                 int on = own.FindAll(delegate(Signal s) { return s.On != null; }).Count;
@@ -80,7 +119,7 @@ namespace Lociscope
             if (p.Merged && p.BlueDna) list.Add("The DNA is drawn in blue, so a magenta dye would be counted as red.");
             if (p.Dna == null) list.Add("There is no DNA stain, so the program cannot say what lies on DNA.");
             else if (r.Objects.Count == 0) list.Add("No stained DNA was found in this area.");
-            if (r.Signals.Count > 60) list.Add("That is a lot of signals. Lines, letters and arrows are counted too: drag a box around the cell only, or lower \"Find faint\".");
+            if (r.Signals.Count > 60 && r.Material != Material.Nuclei) list.Add("That is a lot of signals. Lines, letters and arrows are counted too: drag a box around the cell only, or lower \"Find faint\".");
             return list;
         }
 
@@ -98,6 +137,38 @@ namespace Lociscope
             return b.ToString();
         }
 
+        /// <summary>Draws the nuclei with their patterns.</summary>
+        public static void DrawNuclei(Graphics g, Picture p, Result r, float scale, DnaObject chosen)
+        {
+            if (r.Material != Material.Nuclei) return;
+            using (Font font = new Font("Tahoma", 9.5f, FontStyle.Bold))
+            using (Pen used = new Pen(Color.FromArgb(235, 235, 235), 1.3f))
+            using (Pen left = new Pen(Color.FromArgb(120, 125, 130), 1f))
+            {
+                left.DashStyle = System.Drawing.Drawing2D.DashStyle.Dash;
+                foreach (DnaObject o in r.Objects)
+                {
+                    int n = o.Outline.Length;
+                    if (n < 8) continue;
+                    PointF[] line = new PointF[n]; // the mean of neighbouring corners, so that the pixel steps do not show
+                    for (int i = 0; i < n; i++)
+                    {
+                        float x = 0, y = 0;
+                        for (int k = -3; k <= 3; k++) { Point q = o.Outline[((i + k) % n + n) % n]; x += q.X; y += q.Y; }
+                        line[i] = new PointF(x / 7 * scale, y / 7 * scale);
+                    }
+                    if (o == chosen) using (Pen thick = new Pen(Color.White, 2.6f)) g.DrawPolygon(thick, line);
+                    else g.DrawPolygon(o.Ignored ? left : used, line);
+                    if (o.Ignored) continue;
+                    string text = Scoring.Pattern(p, r, o);
+                    SizeF size = g.MeasureString(text, font);
+                    float tx = (o.Box.Left + o.Box.Width / 2f) * scale - size.Width / 2, ty = o.Box.Bottom * scale - size.Height / 2;
+                    using (Brush back = new SolidBrush(Color.FromArgb(200, 0, 0, 0))) g.FillRectangle(back, tx, ty, size.Width, size.Height);
+                    g.DrawString(text, font, Brushes.White, tx, ty);
+                }
+            }
+        }
+
         /// <summary>Draws rings and numbers. "scale" is screen pixels for each picture pixel.</summary>
         public static void Draw(Graphics g, Result r, float scale, Signal chosen)
         {
@@ -107,7 +178,7 @@ namespace Lociscope
                 using (Font small = new Font("Tahoma", 8f))
                     foreach (DnaObject o in r.Objects)
                     {
-                        if (chosen == null || chosen.On != o) continue;
+                        if (chosen == null || chosen.On != o || r.Material == Material.Nuclei) continue;
                         string label = (r.Material == Material.Nuclei ? "nucleus " : "object ") + o.Number;
                         float lx = o.Box.Left * scale, ly = o.Box.Bottom * scale;
                         g.DrawString(label, small, Brushes.Black, lx + 1, ly + 1);

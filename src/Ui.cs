@@ -63,6 +63,55 @@ namespace Lociscope
             if (n != null) n.BorderStyle = BorderStyle.FixedSingle;
         }
 
+        /// <summary>A table in the colours of the window. Columns are given as title and width share.</summary>
+        public static DataGridView Grid(bool ticks, params object[] titlesAndWeights)
+        {
+            DataGridView g = new DataGridView();
+            g.Dock = DockStyle.Fill;
+            g.BackgroundColor = Back;
+            g.BorderStyle = BorderStyle.None;
+            g.GridColor = Line;
+            g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            g.EnableHeadersVisualStyles = false;
+            g.RowHeadersVisible = false;
+            g.AllowUserToAddRows = g.AllowUserToDeleteRows = g.AllowUserToResizeRows = false;
+            g.MultiSelect = false;
+            g.ScrollBars = ScrollBars.Vertical;
+            g.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            g.ColumnHeadersHeight = 30;
+            g.RowTemplate.Height = 26;
+            g.DefaultCellStyle.BackColor = Back;
+            g.DefaultCellStyle.ForeColor = Text;
+            g.DefaultCellStyle.SelectionBackColor = Picked;
+            g.DefaultCellStyle.SelectionForeColor = Text;
+            g.ColumnHeadersDefaultCellStyle.BackColor = Back;
+            g.ColumnHeadersDefaultCellStyle.ForeColor = Muted;
+            g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Back;
+            if (ticks)
+            {
+                DataGridViewCheckBoxColumn use = new DataGridViewCheckBoxColumn();
+                use.HeaderText = "Count";
+                use.FlatStyle = FlatStyle.Flat;
+                use.FillWeight = 40;
+                use.MinimumWidth = 48;
+                g.Columns.Add(use);
+                g.CurrentCellDirtyStateChanged += delegate { if (g.IsCurrentCellDirty) g.CommitEdit(DataGridViewDataErrorContexts.Commit); };
+            }
+            for (int i = 0; i < titlesAndWeights.Length; i += 2)
+            {
+                DataGridViewTextBoxColumn c = new DataGridViewTextBoxColumn();
+                c.HeaderText = (string)titlesAndWeights[i];
+                c.FillWeight = (int)titlesAndWeights[i + 1];
+                c.ReadOnly = true;
+                c.SortMode = DataGridViewColumnSortMode.NotSortable;
+                g.Columns.Add(c);
+            }
+            return g;
+        }
+
         public static void Say(IWin32Window owner, string text)
         {
             MessageBox.Show(owner, text, "Lociscope", MessageBoxButtons.OK, MessageBoxIcon.Information);

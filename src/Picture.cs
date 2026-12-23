@@ -18,6 +18,7 @@ namespace Lociscope
         public bool IsDna;          // the DNA stain, usually DAPI
         public string Source = "guess from colour"; // or "from the file", "set by you"
         public int Sensitivity = 4;
+        public bool Used = true;    // false for a colour that holds no probe
         public float[] Data;
         public float Full = 255;    // the brightest value the file can hold
     }
@@ -35,6 +36,44 @@ namespace Lociscope
         private byte[] rgb;         // kept so that the DNA colour can be changed
 
         public Channel Dna { get { return Channels.Find(delegate(Channel c) { return c.IsDna; }); } }
+
+        /// <summary>The same dyes and settings as another picture, for reading many pictures of one slide.</summary>
+        public void SettingsFrom(Picture other)
+        {
+            SetBlueDna(other.BlueDna);
+            foreach (Channel c in Channels)
+                foreach (Channel o in other.Channels)
+                    if (o.IsDna == c.IsDna && (c.IsDna || o.Colour == c.Colour)) { c.Dye = o.Dye; c.Probe = o.Probe; c.Source = o.Source; c.Sensitivity = o.Sensitivity; c.Used = o.Used; }
+        }
+
+        /// <summary>Sorts files into pictures. Files that differ only in a dye or channel name belong together.</summary>
+        public static List<string[]> Group(IList<string> files)
+        {
+            List<string> keys = new List<string>();
+            List<List<string>> groups = new List<List<string>>();
+            foreach (string f in files)
+            {
+                string name = Path.GetFileNameWithoutExtension(f).ToLowerInvariant(), key = name;
+                foreach (Dye d in Lociscope.Dye.All) if (d.Name.Length >= 3) key = Regex.Replace(key, "(?<![a-z0-9])" + Regex.Escape(d.Name.ToLowerInvariant()).Replace("\\ ", "[ _-]?") + "(?![a-z0-9])", "");
+                key = Regex.Replace(key, "(?<![a-z0-9])((c|ch|channel|w)[ _-]?\\d{1,2}|red|green|blue|cyan|magenta|dna)(?![a-z0-9])", "");
+                key = Path.GetDirectoryName(f) + "|" + Path.GetExtension(f).ToLowerInvariant() + "|" + (key == name ? "=" : "~") + key;
+                int at = key.Contains("|~") ? keys.IndexOf(key) : -1;
+                if (at < 0) { keys.Add(key); groups.Add(new List<string>()); at = groups.Count - 1; }
+                groups[at].Add(f);
+            }
+            return groups.ConvertAll<string[]>(delegate(List<string> g) { return g.ToArray(); });
+        }
+
+        /// <summary>A colour that holds nothing is not used.</summary>
+        private void FindUsed()
+        {
+            foreach (Channel c in Channels)
+            {
+                float low, high;
+                Analysis.Range(c.Data, out low, out high);
+                c.Used = c.IsDna || high - low >= (Merged ? c.Full * 0.08f : 5);
+            }
+        }
 
         public static Color Paint(string colour)
         {
@@ -189,6 +228,7 @@ namespace Lociscope
                     foreach (string f in free)
                         if (!Channels.Exists(delegate(Channel o) { return o.Colour == f; })) { c.Colour = f; break; }
             Guess();
+            FindUsed();
             Redraw();
         }
 
@@ -291,7 +331,7 @@ namespace Lociscope
             Separate();
             foreach (Channel c in Channels)
                 foreach (Channel o in old)
-                    if (o.Colour == c.Colour || (o.IsDna && c.IsDna)) { c.Dye = o.Dye; c.Probe = o.Probe; c.Source = o.Source; c.Sensitivity = o.Sensitivity; }
+                    if (o.Colour == c.Colour || (o.IsDna && c.IsDna)) { c.Dye = o.Dye; c.Probe = o.Probe; c.Source = o.Source; c.Sensitivity = o.Sensitivity; c.Used = o.Used; }
         }
 
         /// <summary>Splits red, green and blue values into dyes. Grey is what all three share; magenta is what
@@ -328,6 +368,7 @@ namespace Lociscope
             Add("Red", red, false);
             if (!BlueDna) { Add("Magenta", magenta, false); Add("Cyan", other, false); }
             Guess();
+            FindUsed();
         }
 
         private void Add(string colour, float[] data, bool isDna)

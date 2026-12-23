@@ -1,16 +1,24 @@
 # Lociscope
 
-A small Windows program that reads a FISH picture. It finds the fluorescent signals, measures how bright they are and tells you where they lie on the stained DNA.
+A small Windows program that reads FISH pictures. It finds the fluorescent signals, counts them in every nucleus, adds up the nuclei of a whole slide and compares them with your normal controls.
 
-![Human nuclei and chromosomes in blue. Three red and three green FISH signals are ringed and numbered.](docs/signals.png)
+![Human nuclei and chromosomes in blue. Three red and three green FISH signals are ringed and numbered. Two nuclei are outlined and labelled 1R1G.](docs/signals.png)
 
-*Cells of a man, with probes for chromosome X (red, rhodamine) and Y (green, SpectrumGreen), after Lociscope marked them. It finds one X and one Y signal in each of the three cells, as the paper reports. Picture: [Hsu et al. 2013](https://doi.org/10.3390/ijms14010057), Figure 3A, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped, with rings and numbers added.*
+*Cells of a man, with probes for chromosome X (red, rhodamine) and Y (green, SpectrumGreen), after Lociscope marked them. It finds one X and one Y signal in each of the three cells, as the paper reports. Picture: [Hsu et al. 2013](https://doi.org/10.3390/ijms14010057), Figure 3A, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped, with rings, numbers and outlines added.*
 
+## Why
+
+One nucleus says little in interphase FISH. Probes fail, signals lie on top of each other, and nuclei overlap, so people sit at the microscope and count 100 to 300 nuclei by eye, then work out whether an unusual pattern is more common than in normal cells. Lociscope does the first count, shows you every decision so that you can correct it, and does the sums.
+
+- **Nuclei:** takes touching nuclei apart and gives each one its pattern, such as 2R2G for two red and two green signals. Nuclei that are cut off, overlap or have an unusual shape are left out, with the reason. You can overrule it.
+- **Split signals:** two spots of one dye less than one signal width apart count as one.
+- **Probe types:** simple counting, fusion probes and break-apart probes.
+- **Many pictures:** adds up a whole slide, and works out a cutoff for each pattern from your own normal controls.
 - **Dyes:** separates the DNA stain (such as DAPI), green, red, magenta and cyan, and suggests a dye for each. You confirm it.
 - **Brightness:** the average, peak and total above the background around each signal. Overexposed signals are marked.
-- **Place:** which object a signal is on, and how far along a straight chromosome, or how deep inside a nucleus. For RNA probes: inside or outside the nucleus.
+- **Place:** which nucleus or object a signal is on, and how far along a straight chromosome, or how deep inside a nucleus. For RNA probes: inside or outside the nucleus.
 - **Overlaps:** signals of two dyes in the same spot.
-- **Export:** a CSV table and the marked picture.
+- **Export:** CSV tables and the marked picture.
 
 It works without internet and sends your pictures nowhere.
 
@@ -20,6 +28,7 @@ This picture is in the program: press **Try the example** at the top.
 
 ## What a picture cannot tell
 
+- **Whether a missing signal is really missing.** It can lie above or below the focus, or behind another one. That is why patterns are compared with normal controls.
 - **The exact dye.** FITC, Alexa Fluor 488 and GFP are all green. If your file names the dye, Lociscope uses that name. Otherwise it is a guess, and says so.
 - **DNA or RNA.** A signal looks the same on both. It depends on your probe and protocol, so you choose it.
 - **Which chromosome.** Object numbers only count what is in the picture. They are not karyotype numbers.
@@ -39,11 +48,20 @@ It needs .NET Framework 4, which Windows 8, 8.1, 10 and 11 already have. Windows
 ## Use it
 
 1. **Open picture.** Or choose **More > Open separate files** if you have one TIFF for each dye. Those give better measurements than a coloured picture.
-2. Drag a box around one cell. Leave out letters, arrows and scale bars, because they are counted too.
-3. Check what the picture shows and what your probe binds to.
-4. Check each dye name against your protocol.
-5. Look at each ring, and untick anything that is not a real signal.
-6. Save the table and the marked picture.
+2. Check what the picture shows, the probe type, and each dye name against your protocol. Untick a colour that has no probe.
+3. Look at each ring and each outline. Untick what is wrong, and double-click a signal that was missed.
+4. Save the table and the marked picture.
+
+Drag a box to leave out letters, arrows and scale bars, because they are counted too.
+
+### Count a whole slide
+
+1. Set up the dyes on one picture as above.
+2. Press **Count many pictures**, then **Add sample pictures**. All of them are read with the same settings. Files that differ only in a dye or channel name, such as `s1_DAPI.tif` and `s1_FITC.tif`, are put together.
+3. Double-click a picture in the list to check it. After correcting it, press **Add the open picture** to use your corrections.
+4. **Add normal controls** made with the same probe and the same kind of sample. Each pattern then gets a cutoff.
+
+The cutoff is the largest number of nuclei still expected by chance, one-sided at 95%, from the binomial distribution. It is the same as `CRITBINOM(nuclei, share in controls, 0.95)` in a spreadsheet, as recommended by [Ciolino, Tang and Bryant (2009)](https://pmc.ncbi.nlm.nih.gov/articles/PMC2710710/). A pattern that no control has is treated as if one control nucleus had it. Few controls give a poor cutoff, and the program says so.
 
 ### Pictures it opens
 
@@ -51,9 +69,24 @@ PNG, JPEG, BMP, GIF, and 8 or 16-bit TIFF (plain, LZW or Deflate), including TIF
 
 ## How it works
 
-The DNA stain is separated from the background with Otsu's threshold. For each dye, the wide background is taken off, and a signal is a spot that stands out clearly from the noise. "Find faint" sets how clearly. Position along a chromosome is measured on its long axis, so it is given only for straight, separate ones.
+The DNA stain is separated from the background with Otsu's threshold. Touching nuclei are parted where the shape has a waist. For each dye, the wide background is taken off, and a signal is a spot that stands out clearly from the noise. "Find faint" sets how clearly. Position along a chromosome is measured on its long axis, so it is given only for straight, separate ones.
 
-The tests use the published picture above, and simple drawings where every position and brightness is known. **Automatic counts on real pictures can be wrong**, mostly in crowded or hazy ones, so always check the rings.
+The tests use the published picture above, and simple drawings where every position and brightness is known.
+
+### How well it works
+
+Measured on 50 fluorescence pictures of nuclei outlined by experts, which were not used to tune it (from [BBBC038](https://bbbc.broadinstitute.org/BBBC038), [Caicedo et al. 2019](https://doi.org/10.1038/s41592-019-0612-7), CC0):
+
+| | Version 0.1.1 | Version 0.3.0 |
+| --- | --- | --- |
+| Nuclei found, of 2,460 | 968 | 1,803 |
+| Of the nuclei it chose to count, outlined correctly | not available | 1,070 of 1,125 (95%) |
+
+A nucleus counts as found when more than half of the joint area is shared with the expert's outline.
+
+Those pictures have no FISH signals. So signals were added by computer to 25 of them, with a known number in each nucleus. The pattern was right in 592 of 661 counted nuclei (90%) when signals of one dye lay clearly apart, and in 502 of 661 (76%) when they were placed at random, because some then lay on top of each other. **This is a simulation. It has not yet been compared with people counting real FISH slides.**
+
+**Automatic counts on real pictures can be wrong**, mostly in crowded or hazy ones, so always check the rings.
 
 ## Build it
 
