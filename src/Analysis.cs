@@ -170,30 +170,21 @@ namespace Lociscope
         private static float[] FindDna(Picture p, Rectangle area, Result r)
         {
             int w = p.Width, h = p.Height;
-            float[] s = Blur(p.Dna.Data, w, h, r.Material == Material.Nuclei ? 1f : 1.2f);
-            double parted;
-            float cut = Otsu(s, w, area, out parted);
-            if (r.Material == Material.Threads) cut *= 0.6f; // thin threads are much fainter than their knots
-            float low, high;
-            Range(p.Dna.Data, out low, out high);
-            if (r.Material == Material.Nuclei)
+            List<List<int>> parts;
+            bool[] mask = Stained(p, area, r, 1f, out parts);
+            if (r.Material == Material.Nuclei && parts.Count > 0)
             {
-                cut = low + 0.5f * (cut - low);
-                float[] even = new float[s.Length]; // so that one very bright nucleus does not make the rest look like noise
-                for (int i = 0; i < s.Length; i++) even[i] = (float)Math.Sqrt(Math.Max(0, s[i] - low));
-                double again;
-                Otsu(even, w, area, out again);
-                parted = Math.Max(parted, again);
+                // The stain of a large nucleus is patchy, with dark holes in it. Seen from as far away as a small one, it is whole again.
+                double all = 0, sum = 0, typical = 0;
+                parts.Sort(delegate(List<int> a, List<int> b) { return a.Count.CompareTo(b.Count); });
+                foreach (List<int> g in parts) all += g.Count;
+                foreach (List<int> g in parts) { sum += g.Count; if (sum * 2 >= all) { typical = g.Count; break; } }
+                float width = (float)Math.Sqrt(typical * 4 / Math.PI);
+                if (width > 52) mask = Stained(p, area, r, Math.Min(12f, width / 40), out parts);
+                if (width > 60) Mend(mask, w, h, area, width * 0.08f, parts);
             }
-            if (p.Merged ? high - low < p.Dna.Full * 0.02f : parted < 0.68) return new float[w * h]; // nothing stained
-            bool[] mask = new bool[w * h];
-            for (int y = area.Top; y < area.Bottom; y++)
-                for (int x = area.Left; x < area.Right; x++) mask[y * w + x] = s[y * w + x] > cut;
-            if (p.Merged) foreach (Signal t in r.Signals) CoverSignal(t, mask, w, h);
-            if (r.Material == Material.Nuclei) Tighten(mask, s, w, h, area);
 
             int smallest = Math.Max(20, Math.Min(150, area.Width * area.Height / 4000));
-            List<List<int>> parts = r.Material == Material.Nuclei ? Nuclei(mask, w, h) : Parts(mask, w, h);
             if (r.Material == Material.Nuclei) // specks beside a nucleus are not nuclei
                 foreach (List<int> part in parts) smallest = Math.Max(smallest, part.Count / 20);
             foreach (List<int> part in parts)
@@ -210,6 +201,96 @@ namespace Lociscope
             for (int i = 0; i < depth.Length; i++)
                 if (r.ObjectMap[i] > 0) { DnaObject o = r.Objects[r.ObjectMap[i] - 1]; if (depth[i] > o.Deepest) o.Deepest = depth[i]; }
             return depth;
+        }
+
+        /// <summary>The stained pixels, and the pieces they fall into. Nothing when there is no stain.</summary>
+        private static bool[] Stained(Picture p, Rectangle area, Result r, float soft, out List<List<int>> parts)
+        {
+            int w = p.Width, h = p.Height;
+            bool[] mask = new bool[w * h];
+            parts = new List<List<int>>();
+            float[] s = Blur(p.Dna.Data, w, h, r.Material == Material.Nuclei ? soft : 1.2f);
+            double parted;
+            float cut = Otsu(s, w, area, out parted);
+            if (r.Material == Material.Threads) cut *= 0.6f; // thin threads are much fainter than their knots
+            float low, high;
+            Range(p.Dna.Data, out low, out high);
+            if (r.Material == Material.Nuclei)
+            {
+                cut = low + 0.5f * (cut - low);
+                float[] even = new float[s.Length]; // so that one very bright nucleus does not make the rest look like noise
+                for (int i = 0; i < s.Length; i++) even[i] = (float)Math.Sqrt(Math.Max(0, s[i] - low));
+                double again;
+                Otsu(even, w, area, out again);
+                parted = Math.Max(parted, again);
+            }
+            if (p.Merged ? high - low < p.Dna.Full * 0.02f : parted < 0.68) return mask; // nothing stained
+            for (int y = area.Top; y < area.Bottom; y++)
+                for (int x = area.Left; x < area.Right; x++) mask[y * w + x] = s[y * w + x] > cut;
+            if (p.Merged) foreach (Signal t in r.Signals) CoverSignal(t, mask, w, h);
+            if (r.Material == Material.Nuclei) Tighten(mask, s, w, h, area);
+            parts = r.Material == Material.Nuclei ? Nuclei(mask, w, h) : Parts(mask, w, h);
+            return mask;
+        }
+
+        /// <summary>A patchy nucleus can have a gap that opens to the outside, and then it looks bent or falls apart. When closing
+        /// such gaps turns a bent piece into a round one, the round one is used. Whole nuclei stay as they are, so two that touch stay apart.</summary>
+        private static void Mend(bool[] mask, int w, int h, Rectangle area, float by, List<List<int>> parts)
+        {
+            if (!parts.Exists(delegate(List<int> g) { return Solid(g, w) < 0.88; })) return;
+            bool[] closed = (bool[])mask.Clone();
+            Close(closed, w, h, area, by);
+            FillHoles(closed, w, area);
+            // The same for the dark: this takes off thin spikes that closing left behind.
+            for (int i = 0; i < closed.Length; i++) closed[i] = !closed[i];
+            Close(closed, w, h, area, by);
+            for (int i = 0; i < closed.Length; i++) closed[i] = !closed[i];
+            foreach (List<int> whole in Nuclei(closed, w, h))
+            {
+                HashSet<int> inside = new HashSet<int>(whole);
+                List<List<int>> pieces = parts.FindAll(delegate(List<int> g) { return g.FindAll(inside.Contains).Count * 2 > g.Count; });
+                if (pieces.Count == 0 || Solid(whole, w) < 0.88) continue;
+                List<int> largest = pieces[0];
+                int sum = 0;
+                foreach (List<int> g in pieces) { sum += g.Count; if (g.Count > largest.Count) largest = g; }
+                if (Solid(largest, w) >= 0.88 || largest.Count * 2 < sum || whole.Count > sum * 1.6) continue;
+                List<int> free = new List<int>(whole);
+                foreach (List<int> g in parts) if (!pieces.Contains(g)) { HashSet<int> theirs = new HashSet<int>(g); free.RemoveAll(theirs.Contains); }
+                foreach (List<int> g in pieces) { parts.Remove(g); foreach (int i in g) mask[i] = false; }
+                foreach (int i in free) mask[i] = true;
+                parts.Add(free);
+            }
+        }
+
+        /// <summary>How much of the tightest shape without dents is filled.</summary>
+        private static double Solid(List<int> part, int w)
+        {
+            Dictionary<int, int> first = new Dictionary<int, int>(), last = new Dictionary<int, int>();
+            foreach (int i in part)
+            {
+                int y = i / w, x = i % w, k;
+                if (!first.TryGetValue(y, out k) || x < k) first[y] = x;
+                if (!last.TryGetValue(y, out k) || x > k) last[y] = x;
+            }
+            List<Point> corners = new List<Point>();
+            foreach (KeyValuePair<int, int> k in first)
+            {
+                corners.Add(new Point(k.Value, k.Key)); corners.Add(new Point(k.Value, k.Key + 1));
+                corners.Add(new Point(last[k.Key] + 1, k.Key)); corners.Add(new Point(last[k.Key] + 1, k.Key + 1));
+            }
+            return part.Count / Scoring.Hull(corners.ToArray());
+        }
+
+        /// <summary>Closes gaps narrower than twice "by", also those that are open to the outside.</summary>
+        private static void Close(bool[] mask, int w, int h, Rectangle area, float by)
+        {
+            bool[] other = new bool[w * h];
+            for (int i = 0; i < other.Length; i++) other[i] = !mask[i];
+            float[] away = Distance(other, w, h);
+            for (int i = 0; i < other.Length; i++) other[i] = away[i] <= by;
+            away = Distance(other, w, h);
+            for (int y = area.Top; y < area.Bottom; y++)
+                for (int x = area.Left; x < area.Right; x++) if (away[y * w + x] > by) mask[y * w + x] = true;
         }
 
         /// <summary>In a colour picture a bright signal hides the DNA colour below it. When stained DNA
@@ -396,7 +477,7 @@ namespace Lociscope
                     for (int dx = -1; dx <= 1; dx++)
                     {
                         int x = g[n] % w + dx, y = g[n] / w + dy, i = y * w + x;
-                        if (!area.Contains(x, y) || label[i] != 0 || height[i] < half) continue;
+                        if (!area.Contains(x, y) || label[i] != 0 || height[i] < half || height[i] > height[g[n]]) continue; // only downhill, not up the next spot
                         label[i] = label[top];
                         g.Add(i);
                     }

@@ -2,9 +2,9 @@
 
 A small Windows program that reads FISH pictures. It finds the fluorescent signals, counts them in every nucleus, adds up the nuclei of a whole slide and compares them with your normal controls.
 
-![Human nuclei and chromosomes in blue. Three red and three green FISH signals are ringed and numbered. Two nuclei are outlined and labelled 1R1G.](docs/signals.png)
+![A grey plant cell nucleus with an outline, labelled 2R2G. Two red and four green FISH signals are ringed and numbered. Three of the green ones lie in a row.](docs/signals.png)
 
-*Cells of a man, with probes for chromosome X (red, rhodamine) and Y (green, SpectrumGreen), after Lociscope marked them. It finds one X and one Y signal in each of the three cells, as the paper reports. Picture: [Hsu et al. 2013](https://doi.org/10.3390/ijms14010057), Figure 3A, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped, with rings, numbers and outlines added.*
+*A nucleus of sugar beet (Beta vulgaris) with probes for 5S rDNA (red, Cy3) and 18S-5.8S-25S rDNA (green, FITC), after Lociscope marked it. The three green spots in a row are one signal that has come apart, so they count once, and the pattern is 2R2G. That matches the count by eye: two red and two green signals. Picture: Biomathica.*
 
 ## Why
 
@@ -69,9 +69,9 @@ PNG, JPEG, BMP, GIF, and 8 or 16-bit TIFF (plain, LZW or Deflate), including TIF
 
 ## How it works
 
-The DNA stain is separated from the background with Otsu's threshold. Touching nuclei are parted where the shape has a waist. For each dye, the wide background is taken off, and a signal is a spot that stands out clearly from the noise. "Find faint" sets how clearly. Position along a chromosome is measured on its long axis, so it is given only for straight, separate ones.
+The DNA stain is separated from the background with Otsu's threshold. Touching nuclei are parted where the shape has a waist, and gaps in the patchy stain of a large nucleus are closed. For each dye, the wide background is taken off, and a signal is a spot that stands out clearly from the noise. "Find faint" sets how clearly. Position along a chromosome is measured on its long axis, so it is given only for straight, separate ones.
 
-The tests use the published picture above, and simple drawings where every position and brightness is known.
+The tests use the picture above, a published picture of human cells, and simple drawings where every position and brightness is known.
 
 ### How well it works
 
@@ -80,11 +80,11 @@ Measured on 50 fluorescence pictures of nuclei outlined by experts, which were n
 | | Version 0.1.1 | Version 0.3.0 |
 | --- | --- | --- |
 | Nuclei found, of 2,460 | 968 | 1,803 |
-| Of the nuclei it chose to count, outlined correctly | not available | 1,070 of 1,125 (95%) |
+| Of the nuclei it chose to count, outlined correctly | not available | 1,067 of 1,122 (95%) |
 
 A nucleus counts as found when more than half of the joint area is shared with the expert's outline.
 
-Those pictures have no FISH signals. So signals were added by computer to 25 of them, with a known number in each nucleus. The pattern was right in 592 of 661 counted nuclei (90%) when signals of one dye lay clearly apart, and in 502 of 661 (76%) when they were placed at random, because some then lay on top of each other. **This is a simulation. It has not yet been compared with people counting real FISH slides.**
+Those pictures have no FISH signals. So signals were added by computer to 25 of them, with a known number in each nucleus. The pattern was right in 590 of 658 counted nuclei (90%) when signals of one dye lay clearly apart, and in 501 of 658 (76%) when they were placed at random, because some then lay on top of each other. **This is a simulation. It has not yet been compared with people counting real FISH slides.**
 
 **Automatic counts on real pictures can be wrong**, mostly in crowded or hazy ones, so always check the rings.
 
@@ -100,4 +100,4 @@ contact@biomathica.com
 
 ## Licence
 
-Apache License 2.0. Made by Biomathica. Dye wavelengths come from [FPbase](https://www.fpbase.org). The example picture has its own licence: Hsu et al. 2013, CC BY 3.0, see [NOTICE](NOTICE).
+Apache License 2.0. Made by Biomathica. Dye wavelengths come from [FPbase](https://www.fpbase.org). One test picture has its own licence: [Hsu et al. 2013](https://doi.org/10.3390/ijms14010057), CC BY 3.0, see [NOTICE](NOTICE).

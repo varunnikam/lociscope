@@ -59,7 +59,8 @@ namespace Lociscope
         {
             string data = args.Length > 0 ? args[0] : Path.Combine("tests", "data");
             DrawnTest();
-            RealPicture(args.Length > 1 ? args[1] : Path.Combine("src", "example.png"));
+            RealPicture(Path.Combine(data, "published.png"));
+            PatchyNucleus(args.Length > 1 ? args[1] : Path.Combine("src", "example.png"));
             SeparateChannels();
             LargeRaw();
             foreach (string f in new string[] { "lzw16.tif", "lzw16-plain.tif", "deflate16.tif" })
@@ -146,6 +147,20 @@ namespace Lociscope
             Check(p.BlueDna, "real picture: blue DNA is recognised");
             Check(Of(r, "Green").Count == 3 && Of(r, "Red").Count == 3, "real picture: 3 green and 3 red signals, as published");
             Check(r.Signals.TrueForAll(delegate(Signal s) { return s.On != null; }), "real picture: all of them lie on DNA");
+        }
+
+        /// <summary>Counted by eye: two red signals, and two green ones, of which one has come apart into several spots.</summary>
+        private static void PatchyNucleus(string file)
+        {
+            Picture p = Picture.Open(file);
+            Check(Analysis.GuessMaterial(p, All(p)) == Material.Nuclei, "a patchy nucleus is recognised as one");
+            Result r = Analysis.Run(p, All(p), Material.Nuclei);
+            List<DnaObject> used = r.Objects.FindAll(delegate(DnaObject o) { return !o.Ignored; });
+            Check(used.Count == 1 && r.Objects.Count == 1, "a patchy nucleus stays in one piece, found " + r.Objects.Count);
+            Check(used.Count == 1 && Scoring.Pattern(p, r, used[0]) == "2R2G", "and has the pattern counted by eye");
+            Check(Of(r, "Green").Count == 4, "with a split green signal");
+            Result two = Analysis.Run(Picture.Open(Path.Combine("tests", "data", "published.png")), new Rectangle(0, 0, 537, 369), Material.Nuclei);
+            Check(two.Objects.FindAll(delegate(DnaObject o) { return !o.Ignored; }).Count == 2, "two nuclei that touch are not mended into one");
         }
 
         private static void SeparateChannels()

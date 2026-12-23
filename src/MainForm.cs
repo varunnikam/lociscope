@@ -224,7 +224,7 @@ namespace Lociscope
             Item("Contact us", Keys.None, delegate { Ui.Say(this, "Questions, ideas or a problem?\n\nWrite to contact@biomathica.com"); });
             Item("About Lociscope", Keys.None, delegate
             {
-                Ui.Say(this, "Lociscope " + typeof(MainForm).Assembly.GetName().Version.ToString(3) + "\nCounts and measures FISH signals.\n\nOpen source, Apache License 2.0\nMade by Biomathica\n\nDye wavelengths: FPbase, www.fpbase.org\nExample picture: Hsu et al. 2013, doi.org/10.3390/ijms14010057, CC BY 3.0, cropped\n\nFor research and teaching. Not for medical diagnosis.");
+                Ui.Say(this, "Lociscope " + typeof(MainForm).Assembly.GetName().Version.ToString(3) + "\nCounts and measures FISH signals.\n\nOpen source, Apache License 2.0\nMade by Biomathica\n\nDye wavelengths: FPbase, www.fpbase.org\nExample picture: Biomathica\n\nFor research and teaching. Not for medical diagnosis.");
             });
         }
 
@@ -369,18 +369,18 @@ namespace Lociscope
             finally { Cursor = Cursors.Default; }
         }
 
-        /// <summary>A published picture of human cells, with the dyes and probes that the paper names.</summary>
+        /// <summary>Our own picture of a sugar beet nucleus, with the dyes and probes that were used.</summary>
         public void OpenExample()
         {
             Picture p;
             using (Stream s = typeof(MainForm).Assembly.GetManifestResourceStream("example.png"))
             using (Image img = Image.FromStream(s)) p = Picture.FromBitmap(img);
-            p.Credit = "Example: cells of a man, probes for chromosome X (red) and Y (green). Picture: Hsu et al. 2013, Int. J. Mol. Sci. 14, 57-71, doi.org/10.3390/ijms14010057, CC BY 3.0, cropped.";
+            p.Credit = "Example: nucleus of sugar beet, probes for 5S rDNA (red) and 18S-5.8S-25S rDNA (green). Picture: Biomathica.";
             foreach (Channel c in p.Channels)
             {
-                c.Source = "from the paper";
-                if (c.Colour == "Green") { c.Dye = "SpectrumGreen"; c.Probe = "chr. Y"; }
-                if (c.Colour == "Red") { c.Dye = "Rhodamine"; c.Probe = "chr. X"; }
+                c.Source = "from the experiment";
+                if (c.Colour == "Green") { c.Dye = "FITC"; c.Probe = "18S-5.8S-25S"; }
+                if (c.Colour == "Red") { c.Dye = "Cy3"; c.Probe = "5S rDNA"; }
             }
             ShowPicture(p, "Example");
         }
@@ -596,7 +596,11 @@ namespace Lociscope
             Size room = new Size(Math.Max(1, notes.ClientSize.Width), int.MaxValue);
             bool tooLong = TextRenderer.MeasureText(notes.Text, notes.Font, room, TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height > notes.ClientSize.Height;
             ScrollBars wanted = tooLong ? ScrollBars.Vertical : ScrollBars.None;
-            if (notes.ScrollBars != wanted) notes.ScrollBars = wanted;
+            if (notes.ScrollBars == wanted) return;
+            notes.ScrollBars = wanted;
+            string text = notes.Text; // set again, so that the lines break before the scroll bar
+            notes.Text = "";
+            notes.Text = text;
         }
 
         private void PickSignal(PointF at)

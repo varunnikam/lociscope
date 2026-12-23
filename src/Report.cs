@@ -150,12 +150,13 @@ namespace Lociscope
                 {
                     int n = o.Outline.Length;
                     if (n < 8) continue;
+                    int near = Math.Max(3, Math.Min(12, n / 60));
                     PointF[] line = new PointF[n]; // the mean of neighbouring corners, so that the pixel steps do not show
                     for (int i = 0; i < n; i++)
                     {
                         float x = 0, y = 0;
-                        for (int k = -3; k <= 3; k++) { Point q = o.Outline[((i + k) % n + n) % n]; x += q.X; y += q.Y; }
-                        line[i] = new PointF(x / 7 * scale, y / 7 * scale);
+                        for (int k = -near; k <= near; k++) { Point q = o.Outline[((i + k) % n + n) % n]; x += q.X; y += q.Y; }
+                        line[i] = new PointF(x / (2 * near + 1) * scale, y / (2 * near + 1) * scale);
                     }
                     if (o == chosen) using (Pen thick = new Pen(Color.White, 2.6f)) g.DrawPolygon(thick, line);
                     else g.DrawPolygon(o.Ignored ? left : used, line);
